@@ -1,0 +1,14 @@
+{
+  "intent": "ONCHAIN_METRIC_VERIFY_GENERAL",
+  "http_status": 402,
+  "duration_ms": 3713,
+  "signal_hash": null,
+  "cost_usd": null,
+  "miner_id": null,
+  "miner_name": null,
+  "result_shape": null,
+  "field_status": null,
+  "has_receipt_header": false,
+  "has_payment_response_header": false,
+  "wallet": "0xb7Dc261bfAd071347aD0b379Ca070064B320E916"
+}
