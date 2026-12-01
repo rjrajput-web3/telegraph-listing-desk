@@ -75,22 +75,31 @@ Output: a JSON verdict summary on stdout, the memo at `evidence/<run-id>/memo.md
 
 Live mode needs a **funded throwaway Sepolia wallet**. Cost: 6 × $0.01 = **$0.06 test USDC** per memo. Spend cap is $0.10 per payment (hard-coded in `src/telegraph.js`).
 
-### Funding (one human step — currently blocked)
+### Funding (verified working 2026-12-01 — escrow rail)
 
-1. Solve **one captcha** on the PoW faucet (`sepolia-faucet.pk910.de`) — or sign in to the Anjoman dashboard faucet — and mine ≥ 0.05 Sepolia ETH to the throwaway wallet `0xb7Dc261bfAd071347aD0b379Ca070064B320E916`.
-2. Mint 10 test USDC to it:
+The node no longer offers Sepolia `exact`; the Sepolia option is the `escrow`
+scheme. Fund once, then every call is an EIP-191 signature against the balance.
+
+1. Get ≥ 0.05 Sepolia ETH for the throwaway wallet from the PoW faucet
+   (`sepolia-faucet.pk910.de`) — mining + one captcha, no login.
+2. Mint 10 test USDC and deposit 2.00 into escrow (approve + `depositUSDC` on
+   the Diamond `0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`):
    ```bash
-   cast send 0xcc194e1a843B658526D0D5C431f670028582Ae17 \
-     "mint(address,uint256)" 0xb7Dc261bfAd071347aD0b379Ca070064B320E916 10000000 \
-     --rpc-url https://ethereum-sepolia-rpc.publicnode.com \
-     --private-key "$(cat .secrets/throwaway-sepolia.key)"
+   node mint-usdc.mjs        # mints 10 test USDC to the throwaway wallet
+   node deposit-escrow.mjs   # approves + deposits 2.00 USDC into escrow
+   curl -s https://devnode.telegraphprotocol.com/v1/ledger/account/<wallet>  # check "available"
    ```
-   (The x402 payment itself needs no ETH — off-chain EIP-712; only the mint needs gas.)
 3. Run live (drop `--mock`):
    ```bash
    node bin/desk.js review --fixture legit
    node bin/desk.js verify <signal-hash>   # re-derives keccak, must match
    ```
+
+Live evidence (2026-12-01): 3 fixtures × 5 paid intents via escrow, receipts +
+signal hashes in `evidence/`; verdict REVIEW on all three because two routed
+miners returned incomplete (null-verdict) answers — the desk refuses to LIST on
+incomplete evidence by design. Mock mode demonstrates the full LIST / REVIEW /
+REJECT range offline.
 
 The throwaway key lives at `.secrets/throwaway-sepolia.key` (chmod 600, git-ignored). **Never put a real wallet key here, and never commit a key** — a pre-commit grep check is part of the workflow (see below).
 

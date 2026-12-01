@@ -46,10 +46,14 @@ export function score(results) {
     }
   }
 
+  // Live responses nest the scored fields under body.result; mock fixtures
+  // put them on body directly. Unwrap once per intent.
+  const res = (r) => (r?.body?.result && typeof r.body.result === "object" ? r.body.result : r?.body);
+
   // R1 / V1 — security review.
   if (sec && !sec.error && sec.body) {
-    const verdict = sec.body.verdict;
-    const count = sec.body.vulnerability_count;
+    const verdict = res(sec).verdict;
+    const count = res(sec).vulnerability_count;
     if (verdict === "Insecure") {
       add("R1", "REJECT", sec.intent, `Security review verdict is Insecure (vulnerability_count=${count ?? "?"}).`, sec.signalHash);
     } else if (typeof count === "number" && count > 0) {
@@ -65,10 +69,10 @@ export function score(results) {
 
   // R2 — sanctions.
   if (sanc && !sanc.error && sanc.body) {
-    if (sanc.body.matched === true) {
-      add("R2", "REJECT", sanc.intent, `Sanctions screening matched=true (match_score=${sanc.body.match_score ?? "?"}).`, sanc.signalHash);
-    } else if (sanc.body.matched === false) {
-      add("OK", "PASS", sanc.intent, `Sanctions screening: no match (match_score=${sanc.body.match_score ?? "?"}).`, sanc.signalHash);
+    if (res(sanc).matched === true) {
+      add("R2", "REJECT", sanc.intent, `Sanctions screening matched=true (match_score=${res(sanc).match_score ?? "?"}).`, sanc.signalHash);
+    } else if (res(sanc).matched === false) {
+      add("OK", "PASS", sanc.intent, `Sanctions screening: no match (match_score=${res(sanc).match_score ?? "?"}).`, sanc.signalHash);
     } else {
       add("V6", "REVIEW", sanc.intent, `Sanctions screening returned no clear matched value.`, sanc.signalHash);
     }
@@ -76,9 +80,9 @@ export function score(results) {
 
   // V2 / V3 — social bot detection.
   if (social && !social.error && social.body) {
-    const v = social.body.verdict;
+    const v = res(social).verdict;
     if (v === "bot" || v === "likely_bot") {
-      add("V2", "REVIEW", social.intent, `Social account verdict is ${v} (bot_score=${social.body.bot_score ?? "?"}).`, social.signalHash);
+      add("V2", "REVIEW", social.intent, `Social account verdict is ${v} (bot_score=${res(social).bot_score ?? "?"}).`, social.signalHash);
     } else if (v === "inconclusive") {
       add("V3", "REVIEW", social.intent, `Social account verdict is inconclusive; contributor authenticity cannot be confirmed.`, social.signalHash);
     } else if (v === "human" || v === "likely_human") {
@@ -90,7 +94,7 @@ export function score(results) {
 
   // V4 — code review.
   if (code && !code.error && code.body) {
-    const v = code.body.verdict;
+    const v = res(code).verdict;
     if (v === "Request changes") {
       add("V4", "REVIEW", code.intent, `Code review verdict is Request changes.`, code.signalHash);
     } else if (v === "Comment") {
@@ -104,8 +108,8 @@ export function score(results) {
 
   // On-chain metric: scored balance_gwei must be present for a LIST.
   if (onchain && !onchain.error && onchain.body) {
-    if (typeof onchain.body.balance_gwei === "number") {
-      add("OK", "PASS", onchain.intent, `On-chain balance verified at block ${onchain.body.block}: ${onchain.body.balance_gwei} gwei (scored field).`, onchain.signalHash);
+    if (typeof res(onchain).balance_gwei === "number") {
+      add("OK", "PASS", onchain.intent, `On-chain balance verified at block ${res(onchain).block}: ${res(onchain).balance_gwei} gwei (scored field).`, onchain.signalHash);
     } else {
       add("V5", "REVIEW", onchain.intent, `On-chain metric returned no scored balance_gwei.`, onchain.signalHash);
     }

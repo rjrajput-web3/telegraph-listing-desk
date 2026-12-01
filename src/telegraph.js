@@ -14,16 +14,42 @@ export const SEPOLIA_USDC = "0xcc194e1a843B658526D0D5C431f670028582Ae17";
 export const MAX_AMOUNT_PER_PAYMENT = "100000"; // $0.10 in 6-decimal USDC
 
 export function makePaidFetch(account) {
-  return wrapFetchWithPaymentFromConfig(fetch, {
-    schemes: [{ network: "eip155:11155111", client: new ExactEvmScheme(account) }],
-    spendControls: {
-      allowedAssets: [{
-        network: "eip155:11155111",
-        asset: SEPOLIA_USDC,
-        maxAmountPerPayment: MAX_AMOUNT_PER_PAYMENT,
-      }],
-    },
-  });
+  // Escrow rail (node dropped Sepolia `exact`; escrow is the Sepolia option):
+  // on 402, sign the node's EIP-191 template and retry with X-PAYMENT.
+  // Spend cap enforced before signing. Testnet only.
+  return async (url, init) => {
+    const first = await fetch(url, init);
+    if (first.status !== 402) return first;
+    const challenge = await first.clone().json().catch(() => null);
+    const escrow = challenge?.accepts?.find((a) => a.scheme === "escrow");
+    if (!escrow) return first;
+    const template = escrow.extra.message;
+    const now = Math.floor(Date.now() / 1000);
+    const authorization = {
+      from: account.address.toLowerCase(),
+      to: escrow.payTo,
+      value: template.match(/Amount:\s*(\d+)\s*uUSDC/)[1],
+      validAfter: String(now - 5),
+      validBefore: String(now + 100),
+      nonce: crypto.randomUUID(),
+    };
+    if (BigInt(authorization.value) > BigInt(MAX_AMOUNT_PER_PAYMENT)) {
+      throw new Error(`spend cap exceeded: ${authorization.value} > ${MAX_AMOUNT_PER_PAYMENT}`);
+    }
+    const message = template
+      .replace("{from}", authorization.from)
+      .replace("{nonce}", authorization.nonce)
+      .replace("{validAfter}", authorization.validAfter)
+      .replace("{validBefore}", authorization.validBefore);
+    const signature = await account.signMessage({ message });
+    const payment = Buffer.from(JSON.stringify({
+      x402Version: 2,
+      scheme: "escrow",
+      network: "eip155:11155111",
+      payload: { signature, authorization },
+    })).toString("base64");
+    return fetch(url, { ...init, headers: { ...init.headers, "X-PAYMENT": payment } });
+  };
 }
 
 export function accountFromKey(privateKey) {
@@ -52,7 +78,7 @@ export async function askPaid(fetchWithPayment, request) {
   const text = await res.text();
   let body;
   try { body = JSON.parse(text); } catch { body = { raw: text }; }
-  const receiptHeader = res.headers.get("x-telegraph-receipt");
+  const receiptHeader = res.headers.get("x-telegraph-receipt") || res.headers.get("x-payment-response");
   let receipt = null;
   if (receiptHeader) {
     try { receipt = JSON.parse(Buffer.from(receiptHeader, "base64").toString("utf8")); }

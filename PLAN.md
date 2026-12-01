@@ -68,9 +68,30 @@ telegraph-listing-desk/            (public GitHub repo rjrajput-web3/telegraph-l
 - Nov 18–19: app end-to-end (memo on both fixtures); update #2 (first paid request + receipt verification).
 - Nov 20: community showcase — share progress (Discord/community step, flag if Rohit needed).
 - Nov 21–24: hardening, failure cases, Mission 14 stretch if time; update #3 (working demo + tutorial).
-- Nov 25–27: demo video recorded + verified (2–5 min, real screen recording, neural VO, −14 to −16 LUFS).
+- Nov 25–27: demo video recorded + verified (2–5 min, real screen recording, neural VO, −14 to −16 LUFS) — spec below.
 - Nov 28–30: final submission via Rohit's device browser (H2 form — opens later per mission issue); buffer for fixes.
 - Dec 1: deadline. Dec 2–8: judging. Dec 9+: provisional results + 72h appeal.
+
+## Demo video spec — LOCKED (parent order 2026-11-16 ~17:01 IST; applies to THIS build's demo only, do NOT re-render old files)
+- **Format:** real 1920×1080 30 fps Playwright screen recording (`deviceScaleFactor: 2`) of the working integration — the actual CLI + memo + receipts on screen. No slideshows, no still-image-led segments.
+- **Hook:** 0–3 s — title/question + motion in the first 3 seconds; never a slow story setup, never a static cover as opener. If the first frame is >25% empty space, recompose.
+- **VO:** edge-tts neural only (gTTS banned, piper never the default); one idea per shot; **≤30 words per shot**; ~150 words/min max; −14 to −16 LUFS. Verify the voice pipeline with a real synthesis test (non-zero output) before rendering.
+- **Audio:** STEREO end-to-end — verify channels=2 on VO, music bed AND final mix; if any input is mono, upmix explicitly (`-ac 2` / `pan=stereo|c0=c0|c1=c0`) BEFORE mixing — never let `amix` silently collapse a stereo bed to mono. Final encode AAC, 48 kHz, stereo. Two-pass loudnorm to −15 LUFS; TP ≤ −1.5 dBTP (hard fail); LRA ≥ 6 LU (if <4 LU, back off the limiter, don't normalise harder).
+- **Music/SFX:** real licensed track only (Mixkit / Pixabay / YouTube Audio Library), ducked −22 dB. Real designed SFX synced to cuts (whoosh on cut, pop on CTA). Synthesised sine-pad beds and pink-noise/sine-blip synth SFX are BANNED.
+- **Captions:** separate `.SRT` sidecar is the STRICT default — zero burned-in center captions. On-screen UI callouts/labels are allowed (and wanted) — they are NOT subtitle captions.
+- **Cut cadence:** storyboard with a written cut list BEFORE animating; a visual/camera/animation cut at least every 3–4 s — NO gap over 4 s, no exceptions. Real mouse movement + real clicks, continuous scroll (no hard cuts), full-bleed browser frame, sample-data banner + disclaimers on screen.
+- **PRE-DELIVERY GATES — ALL 10 MUST PASS before the submission is finalised (base config §§4–10, full commands in `~/workspace/video-production-base-config.md` §10; audit evidence in `~/workspace/video-studio/video-self-audit-2026-11-16.md`):**
+  1. Specs: duration / 1920×1080 / 30 fps / channels=2 (`ffprobe`).
+  2. Loudness: integrated −14..−16 LUFS, TP ≤ −1.5 dBTP, LRA ≥ 6 (`loudnorm` print).
+  3. Dead air: no silence ≥0.5 s except a deliberate trailing tail ≤1 s (`silencedetect` −40 dB).
+  4. Cut cadence: list cuts; FAIL if any gap >4 s (`select='gt(scene,0.15)'`).
+  5. VO coverage: faster-whisper transcription of the final encode, diffed against script/SRT.
+  6. Named frame checklist (§8) on frames at 00:02, mid, end at 100% zoom — (a) nothing clipped at any edge, (b) no dead band/empty area >25% of frame, (c) every word readable at phone size, (d) captions visible where the script says, (e) no placeholder/fake UI text, (f) subject fills the frame.
+  7. Stereo check: `ffprobe` channels == 2 on the final mix.
+  8. Real music/SFX check: no synthesised beds or synth SFX.
+  9. No-slideshow check: every segment has real motion or a cut.
+  10. Master protection: final file + `.SRT` saved in `renders/`, no `*-broken*` / `*-v1` / `*-v2` files beside it; masters are NEVER trashed in cleanups.
+- **If ANY gate fails, fix the video first — never submit a failing video.** Video step runs Nov 25–27, after the app is end-to-end verified; it needs the live paid run (funded) or an honest mock-labelled recording — never present mock output as a live paid purchase.
 
 ## Growth plan (20 points) — public updates, X posts are Rohit's step
 - Update #1 (Nov 17): problem intro — listing desks are slow/opaque; building an autonomous desk on Telegraph; mission pick. (X thread draft in growth/.)
