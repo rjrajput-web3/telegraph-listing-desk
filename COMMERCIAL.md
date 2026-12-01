@@ -14,6 +14,6 @@ Manual listing review is slow, opaque and inconsistent: an analyst reads a contr
 
 ## 5. What is the adoption path?
 1. **Reproduce it (today):** clone the repo, `npm install`, run both fixtures in mock mode ($0) — a LIST memo and a REJECT memo in under a minute.
-2. **Run it live (one human step):** fund the throwaway Sepolia wallet (one captcha → 0.05 Sepolia ETH → mint 10 test USDC), drop `--mock`, and the same memos come back from live miners with real receipts and signal hashes.
+2. **Run it live:** fund the throwaway Sepolia wallet (PoW faucet → mint test USDC → deposit into Telegraph escrow; helpers `mint-usdc.mjs` + `deposit-escrow.mjs` in the repo), drop `--mock`, and the same memos come back from live miners with real receipts and signal hashes. Done and evidenced 2026-12-01: 3 fixtures × 5 paid intents on the escrow rail, signal hashes re-verified with `desk verify`.
 3. **Point it at a real queue:** feed the desk real candidate contracts; every memo lands in `evidence/` with a full audit trail a compliance reviewer can re-verify with `node bin/desk.js verify <signal-hash>`.
 4. **Adopt the verdicts:** LIST goes to the fast track, REVIEW goes to a human with the findings table attached, REJECT is blocked with the cited evidence. The desk never auto-lists on uncertain evidence.
